@@ -192,11 +192,16 @@ test('W7-3: sticky-breaking whole-turn/pre contain-intrinsic-block-size virtuali
   );
 
   const cvLines = cssLines.filter((l) => l.includes('content-visibility:auto'));
-  assert.ok(cvLines.length >= 3, 'style.css must preserve legacy Issue #57 content-visibility:auto rules');
+  assert.equal(cvLines.length, 2, 'Issue #264: only stable non-autoscroll history/file-list rows may retain content-visibility:auto');
   for (const line of cvLines) {
     assert.ok(
       line.includes(':not([data-ag-cs-bleed="1"])'),
       `every remaining content-visibility:auto line must exclude [data-ag-cs-bleed="1"]: ${line.slice(0, 180)}`
+    );
+    assert.equal(
+      line.includes('autoscroll-viewport'),
+      false,
+      `Issue #264: autoscroll-viewport must not use content-visibility:auto: ${line.slice(0, 180)}`
     );
   }
 
@@ -211,7 +216,7 @@ test('W7-3: sticky-breaking whole-turn/pre contain-intrinsic-block-size virtuali
     rawCss.includes('[data-testid="conversation-row-history"]:not([data-ag-cs-bleed="1"]){content-visibility:auto;contain-intrinsic-size:auto 44px;'),
     'must preserve legacy conversation-row-history content-visibility rule'
   );
-  assert.ok(rawCss.includes('contain-intrinsic-size:auto 26px'), 'must preserve legacy 26px intrinsic size contract');
+  assert.equal(rawCss.includes('contain-intrinsic-size:auto 140px') || rawCss.includes('contain-intrinsic-size:auto 26px'), false, 'Issue #264: expanded thinking/tool intrinsic size contracts must stay removed');
 });
 
 test('W6-4: style.css hygiene (0 BOM/CRLF/:has/non-ASCII, balanced braces) and tight darkChatActive + Ch1 budgets', () => {

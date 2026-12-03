@@ -604,6 +604,8 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
   const auraSrc = fs.readFileSync(path.join(ROOT, 'conv-aura.js'), 'utf8');
   assert.equal(auraSrc.includes('!switchedPane'), false, 'conv-aura 切入第 2 分屏必须避免 !switchedPane 同步回流强制阻断');
   assert.ok(scSrc.includes('const [t, br, s, il, sg] = sparkQueue.pop()') && scSrc.includes("if (s === 'done' && !il) doneSparkCache.set(t, sg)"), 'stepHydration 消费 sparkQueue 必须解构 5 元组并回写 doneSparkCache');
+  assert.ok(scSrc.includes('kf(0, y, 1, .85)') && scSrc.includes('kf(0, dy, 1, .85)') && scSrc.includes('[{ opacity: .85 }, K1]'), 'Issue #264：整视口切页退场/入场/兜底恢复必须使用 0.85 透明度地板');
+  assert.equal(scSrc.includes('kf(0, y, 1, .04)') || scSrc.includes('kf(0, dy, 1, 0)') || scSrc.includes('[{ opacity: .04 }, K1]'), false, 'Issue #264：严禁重新引入 opacity 0.04/0 双重黑闪');
 
   // 2) 构建轻量 DOM + 可观测 WAAPI（含 cancel()） + 单 rAF 队列
   const anims = [];
@@ -747,6 +749,7 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
     assert.equal(exitAnim.el, vpWrap);
     assert.equal(exitAnim.opts.fill, 'forwards');
     assert.ok(exitAnim.kfs.every((k) => !String(k.transform || '').includes('scale(')), '巨型视口退场严禁使用 scale() 触发重光栅化');
+    assert.equal(exitAnim.kfs[1].opacity, .85, 'Issue #264：退场透明度底线必须为 0.85，严禁压至近黑 0.04');
 
     // 模拟切换完成至 cid-b（React 复用同一 vpWrap/vp DOM）
     rowA.setAttribute('data-selected', 'false');
@@ -755,7 +758,7 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
     anims.length = 0;
     ctl.syncSidebarSelectionGlide(ctl.measureSidebarSelectionSnapshot());
 
-    assert.equal(exitAnim.canceled, true, 'P0 回归门禁：切页入场前必须显式 cancel() 退场 fill:forwards 句柄，绝不卡死 opacity: 0.04');
+    assert.equal(exitAnim.canceled, true, 'P0 回归门禁：切页入场前必须显式 cancel() 退场 fill:forwards 句柄，绝不滞留透明度地板');
     const portal = body.querySelector('#ag-prism-overlay-portal');
     assert.ok(portal && portal.querySelector('.ag-cs-sidebar-glide-pill'), '侧栏滑轨胶囊必须仍挂载在 #ag-prism-overlay-portal 内');
     assert.equal(vp.getAttribute('data-ag-cs-stage-glide'), 'up', 'Hero B2 data-ag-cs-stage-glide 必须保持完整');
@@ -763,7 +766,7 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
     assert.equal(anims.length, 1, '新对话入场应创建单条 Frame 0 backwards translate3d+opacity WAAPI');
     assert.equal(anims[0].opts.duration, 240);
     assert.equal(anims[0].opts.fill, 'backwards');
-    assert.equal(anims[0].kfs[0].opacity, 0);
+    assert.equal(anims[0].kfs[0].opacity, .85, 'Issue #264：入场透明度底线必须为 0.85，严禁从 opacity:0 二次黑闪');
     assert.ok(anims[0].kfs.every((k) => !String(k.transform || '').includes('scale(')), '巨型视口入场严禁使用 scale()');
     assert.ok(anims[0].paused && !anims[0].played, '单 rAF 同步点到达前，入场动画必须处于 paused 状态');
 
@@ -798,13 +801,13 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
     const exitToHomeAnim = anims[0];
     assert.equal(exitToHomeAnim.opts.fill, 'forwards');
     ctl.syncHeroRouteChoreography({ inHome: true, formalConv: null, checkCaustics: false });
-    assert.equal(exitToHomeAnim.canceled, true, '退场期间切回 .agy-home 必须显式 cancel() 0.04 forwards 句柄');
+    assert.equal(exitToHomeAnim.canceled, true, '退场期间切回 .agy-home 必须显式 cancel() 0.85 forwards 句柄');
 
     anims.length = 0;
     ctl.prepareConvSwitchExit(rowB);
     const exitNoSnapAnim = anims[0];
     ctl.syncHeroRouteChoreography({ inHome: false, formalConv: conv, sw: true, sidebarSnap: null, checkCaustics: false });
-    assert.equal(exitNoSnapAnim.canceled, true, '无 sidebarSnap 的 sw 路由跳转必须显式 cancel() 0.04 forwards 句柄');
+    assert.equal(exitNoSnapAnim.canceled, true, '无 sidebarSnap 的 sw 路由跳转必须显式 cancel() 0.85 forwards 句柄');
 
     // 2b) 双分屏 GPU 滑入 / 收回（零 paneL 重光栅化 + 单 rAF + splitAnims 追踪取消）
     anims.length = 0;
@@ -871,9 +874,10 @@ test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送�
       const fallbackTimer = capturedTimers.find((t) => !t.cleared && t.ms === 380);
       assert.ok(fallbackTimer, 'prepareConvSwitchExit 必须设置 380ms 兜底恢复定时器');
       fallbackTimer.fn();
-      assert.equal(fallbackExitAnim.canceled, true, '380ms 兜底触发前必须显式 cancel() 0.04 forwards 退场句柄');
+      assert.equal(fallbackExitAnim.canceled, true, '380ms 兜底触发前必须显式 cancel() 0.85 forwards 退场句柄');
       assert.equal(anims.length, 2, '380ms 兜底取消退场句柄后应播恢复动画回到 opacity:1');
       assert.equal(anims[1].el, vpWrap);
+      assert.equal(anims[1].kfs[0].opacity, .85, '380ms 兜底恢复必须从 0.85 起播，严禁 opacity:0.04 起播');
     } finally {
       globalThis.setTimeout = prevSetTimeout;
       globalThis.clearTimeout = prevClearTimeout;

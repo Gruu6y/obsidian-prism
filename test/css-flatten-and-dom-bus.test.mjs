@@ -596,32 +596,29 @@ test('Issue #97 flexible model selector width, Blink CSS pruning, scoped motion=
   assert.ok(refBytes < 4096, `configRefresh ${refBytes} B must stay < 4,096 B`);
 });
 
-test('Conversation viewport stability: bottom-16 content-visibility exemption & crab 75cqh bottom clearance parity', () => {
+test('Conversation viewport stability: zero autoscroll content-visibility & crab 75cqh bottom clearance parity', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const flat = cssFlatten.flattenNestedCss(css);
 
-  // 1) Remove sticky-breaking whole-turn & markdown pre content-visibility:auto (PR #138),
-  //    while keeping expanded thinking/tool/step virtualization scoped outside bottom 16 turns (PR #127)
-  //    so dynamic takeover/ask_question viewport height changes never trigger Chromium DisplayLock blanking.
-  const turnCvAnchor =
-    '[data-testid="conversation-view"] [data-testid="autoscroll-viewport"] .relative.flex.flex-col>div.flex.items-start:not(:nth-last-child(-n+16)):not([data-ag-cs-bleed="1"])';
+  // 1) Issue #264: autoscroll-viewport depends on exact scrollHeight/auto-follow behavior.
+  //    Nested content-visibility:auto thresholds can re-estimate expanded thinking/tool bodies
+  //    while streaming or scrolling, so long conversations must stay fully layout-stable.
+  const autoscrollViewport = '[data-testid="conversation-view"] [data-testid="autoscroll-viewport"]';
+  const autoscrollRules = [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((rule) => rule[1].includes(autoscrollViewport));
   assert.equal(
-    flat.includes(`html[data-ag-cs-style] ${turnCvAnchor}{content-visibility:auto`),
+    autoscrollRules.some((rule) => rule[2].includes('content-visibility:auto')),
     false,
-    'flattened CSS must not apply content-visibility:auto directly on whole turn rows'
+    'Issue #264: flattened CSS must never apply content-visibility:auto inside autoscroll-viewport'
+  );
+  assert.equal(
+    flat.includes('contain-intrinsic-size:auto 140px') || flat.includes('contain-intrinsic-size:auto 26px'),
+    false,
+    'Issue #264: expanded thinking/tool virtualization estimates must stay removed'
   );
   assert.equal(
     flat.includes('[data-markdown-root] pre:not(:last-child):not([data-ag-cs-bleed="1"]){content-visibility:auto'),
     false,
     'flattened CSS must not apply content-visibility:auto on markdown pre blocks'
-  );
-  assert.ok(
-    flat.includes(`html[data-ag-cs-style] ${turnCvAnchor} :is([data-testid="thinking-collapsible-trigger"],[data-testid="tool-group-collapsible"],[data-testid="worked-for-collapsible"])[aria-expanded="true"]+div:not([data-ag-cs-bleed="1"]){content-visibility:auto;contain-intrinsic-size:auto 140px`),
-    'flattened CSS must scope expanded thinking/tool body content-visibility:auto inside >16-from-bottom turns'
-  );
-  assert.ok(
-    flat.includes(`html[data-ag-cs-style] ${turnCvAnchor} :is([data-testid="tool-group-collapsible"],[data-testid="worked-for-collapsible"])[aria-expanded="true"]+div:not([data-ag-cs-bleed="1"]) .flex.flex-col>div.flex.flex-row:not(:last-child):not([data-ag-cs-bleed="1"]){content-visibility:auto;contain-intrinsic-size:auto 26px`),
-    'flattened CSS must scope expanded tool-group step rows content-visibility:auto inside >16-from-bottom turns'
   );
 
   // 2) Eliminate double-counted native 48px spacer and recalibrate native 75cqh turn min-height under 76px crab clearance

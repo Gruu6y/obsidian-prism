@@ -201,11 +201,12 @@ function createFakeDom() {
 test('Issue #57: ui-runtime marks .md-table-host turns & collapsible bodies with data-ag-cs-bleed="1", skips plain turns, updates incrementally, and cleans on destroy', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const cvLines = css.split('\n').filter((l) => l.includes('content-visibility:auto'));
-  assert.ok(cvLines.length >= 3, 'style.css must retain all 3 offscreen content-visibility:auto rules');
+  assert.equal(cvLines.length, 2, 'Issue #264: only stable non-autoscroll history/file-list rows may retain content-visibility:auto');
   for (const l of cvLines) {
     assert.ok(l.includes(':not([data-ag-cs-bleed="1"])'), `content-visibility:auto rule must exempt [data-ag-cs-bleed="1"]: ${l}`);
+    assert.equal(l.includes('autoscroll-viewport'), false, `Issue #264: autoscroll-viewport must not use content-visibility:auto: ${l}`);
   }
-  assert.ok(css.includes('contain-intrinsic-size:auto 26px'), 'step-level contain-intrinsic-size:auto 26px must be preserved');
+  assert.equal(css.includes('contain-intrinsic-size:auto 140px') || css.includes('contain-intrinsic-size:auto 26px'), false, 'Issue #264: expanded thinking/tool intrinsic estimates must stay removed');
   assert.equal(/:has\(/.test(css), false, 'style.css must contain zero :has() selectors');
 
   const { doc } = createFakeDom();
