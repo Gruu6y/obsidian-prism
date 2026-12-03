@@ -2233,6 +2233,9 @@ test('Cache jank root-cause guards: persisted custom styleTag 0ms hit, collapsed
     // Sync BEFORE delayed get-cache resolves -> persisted customTag must hit immediately on frame 0!
     api.sync({ thoughtTranslate: 'ai', thoughtTrigger: 'preload' });
     api.scanImmediate();
+    // The scanner may yield between time-budgeted slices even for scanImmediate().
+    // Wait for the collapsed block's first extraction before checking the O(1) cache behavior.
+    await waitUntil(() => latestSubtreeExtracts === 1, 3000);
 
     assert.equal(blkVis.panel.getAttribute('data-op-zh-ready'), '1', 'Visible block must hit persisted custom styleTag before get-cache RPC');
     assert.ok(blkVis.panel.textContent.includes('视口内首帧命中译文'));
