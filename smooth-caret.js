@@ -306,9 +306,12 @@
           cNode.set(host, caret);
           if (!focused || !measured?.collapsed || !hostRect) { rmAttr(caret, A_VIS); rmAttr(ed, A_CARET); continue; }
 
-          const x = snapDevicePx(measured.left - hostRect.left - cl + sl, dpr);
+          const rawX = measured.left - hostRect.left - cl + sl;
           const y = snapDevicePx(measured.top - hostRect.top - ct + st, dpr);
           const h = M.max(15, snapDevicePx(measured.height || 18, dpr));
+          const caretW = +caret.offsetWidth || 2;
+          const visibleW = +host.clientWidth || hostRect.width || 0;
+          const x = snapDevicePx(visibleW > 0 ? M.min(rawX, sl + visibleW - caretW - 1) : rawX, dpr);
           const prev = prevSt.get(caret), cs = caret.style, tr = `translate3d(${x}px, ${y}px, 0)`, hs = `${h}px`;
           const moved = !prev || prev[0] !== x || prev[1] !== y;
 

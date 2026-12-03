@@ -621,7 +621,7 @@ test('motionEngine WeakMap ancestor exclusion cache short-circuits repeated 300H
   }
 });
 
-test('smooth-caret tracks editor/host scrollTop without floating stale caret and snaps to physical sub-pixels on HiDPI displays', () => {
+test('smooth-caret tracks editor/host scrollTop, snaps HiDPI sub-pixels, and clamps the caret inside the host right edge (#232)', () => {
   require(path.join(ROOT_DIR, 'smooth-caret.js'));
   const smoothCaretMod = globalThis.__agPrismSmoothCaret;
   assert.ok(smoothCaretMod && typeof smoothCaretMod.createSmoothCaretController === 'function');
@@ -647,6 +647,7 @@ test('smooth-caret tracks editor/host scrollTop without floating stale caret and
   const host = {
     clientLeft: 0,
     clientTop: 0,
+    clientWidth: 400,
     scrollLeft: 0,
     scrollTop: 0,
     attrs: new Map(),
@@ -736,6 +737,14 @@ test('smooth-caret tracks editor/host scrollTop without floating stale caret and
     // Physical 2x DPR subpixel alignment: 52.5 - 40 = 12.5px, 124.4 - 100 = 24.4 -> snapped to 24.5px
     assert.equal(caret.style.transform, 'translate3d(12.5px, 24.5px, 0)');
     assert.equal(caret.style.height, '18.5px');
+
+    // A zero-width end-of-line range beyond the host content box must be clamped inside it.
+    caretLeftInViewport = 441.9;
+    ctl.sync(true, true);
+    assert.equal(caret.style.transform, 'translate3d(397px, 24.5px, 0)', 'Right-edge whitespace caret must not cross the host visible right edge');
+    caretLeftInViewport = 52.5;
+    ctl.sync(true, true);
+    assert.equal(caret.style.transform, 'translate3d(12.5px, 24.5px, 0)');
 
     // Wheel scroll changes ed.scrollTop while selection focusNode/focusOffset stay identical!
     ed.scrollTop = 18;
