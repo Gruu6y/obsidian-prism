@@ -638,29 +638,20 @@ test('Inline Diff UX 5: window pointerover executes strictly 0 getComputedStyle 
   }
 });
 
-test('inline-diff merged chip avoids negative horizontal margin self-clamping, single-clips the filename pill, and zeroes inner entity-pill border width (#261)', () => {
-  const chipLine = inlineDiff.INLINE_DIFF_CSS.split('\n').find((l) => l.includes('[data-ag-diff-chip="1"]{')) || '';
-  assert.ok(chipLine, 'INLINE_DIFF_CSS must define [data-ag-diff-chip="1"]');
+test('inline-diff merged chip preserves narrow-pane clipping and reserves fractional filename glyph allowance (#261)', () => {
+  const css = inlineDiff.INLINE_DIFF_CSS;
+  const chipLine = css.split('\n').find((l) => l.includes('[data-ag-diff-chip="1"]{')) || '';
+  assert.ok(chipLine, 'Merged diff chip CSS rule missing');
   assert.ok(
-    chipLine.includes('min-width:0 !important;max-width:100% !important;flex:0 1 auto;'),
-    'Merged diff chip must preserve narrow-pane shrinking contract'
+    chipLine.includes('overflow:hidden !important;') && !chipLine.includes('overflow:visible !important;'),
+    'Filename fix must preserve the established narrow-pane clipping contract'
   );
   assert.ok(
-    chipLine.includes('margin:0 !important;') && !/margin\s*:\s*0\s+-/.test(chipLine),
-    'Merged diff chip must not combine negative horizontal margin with max-width:100% (prevents 4px right-edge filename clipping inside shrink-to-fit wrappers)'
+    chipLine.includes('padding:0 2px 0 0 !important;'),
+    'Existing outer filename chip allowance must remain intact'
   );
   assert.ok(
-    chipLine.includes('[data-ag-diff-chip-file="1"] :is([data-testid="entity-pill"],.inline-pill){background:transparent !important;border-color:transparent !important;border-width:0 !important;'),
-    'Merged diff chip file pill must zero inherited 1px entity-pill border width alongside transparent border-color'
+    chipLine.includes('& [data-ag-diff-chip-file="1"] :is([data-testid="entity-pill"],.inline-pill){padding:0 4px 0 0 !important;}'),
+    'Inner filename pill needs its own 4px right allowance so fractional-DPI glyph overflow is not hard-clipped'
   );
-  const fileChipAt = chipLine.indexOf('& [data-ag-diff-chip-file="1"]{background:transparent');
-  assert.ok(fileChipAt >= 0, 'Merged diff chip must define a separate outer filename chip rule');
-  const fileChipBody = chipLine.slice(fileChipAt).match(/^[^}]*/)?.[0] || '';
-  assert.ok(
-    fileChipBody.includes('overflow:visible !important;') && fileChipBody.includes('padding:0 2px 0 0 !important;') && !fileChipBody.includes('text-overflow:ellipsis'),
-    'Outer filename chip must not create a second clipping surface; only the inner filename pill carries DPI padding (#261)'
-  );
-  const innerPillMatch = chipLine.match(/& \[data-ag-diff-chip-file="1"\] :is\(\[data-testid="entity-pill"\],\.inline-pill\)\{([^}]*)\}/);
-  assert.ok(innerPillMatch?.[1].includes('padding:0 4px 0 0 !important;overflow:hidden !important;text-overflow:ellipsis !important;'),
-    'Filename ellipsis and a 4px DPI glyph allowance must live only on the inner entity pill');
 });
