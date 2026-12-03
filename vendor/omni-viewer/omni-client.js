@@ -1322,19 +1322,22 @@
       return el;
     }
 
-    function getOverlayPortal() {
+    function getPortal(id, zIndex) {
       const b = D?.body || D?.documentElement;
       if (!b) return null;
-      let p = D.getElementById?.('ag-prism-overlay-portal') || b.querySelector?.('#ag-prism-overlay-portal');
+      let p = D.getElementById?.(id) || b.querySelector?.(`#${id}`);
       if (!p && D.body && typeof D.createElement === 'function') {
         p = markNoTranslate(D.createElement('div'));
-        p.id = 'ag-prism-overlay-portal';
+        p.id = id;
         p.setAttribute('data-ag-owned', '1');
-        if (p.style) p.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9990;contain:layout style';
+        if (p.style) p.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:${zIndex};contain:layout style`;
         D.body.appendChild(p);
       }
       return p || b;
     }
+
+    function getOverlayPortal() { return getPortal('ag-prism-overlay-portal', 9990); }
+    function getAuxPortal() { return getPortal('ag-prism-aux-portal', 20); }
 
     function openContextMenuAt(clientX, clientY, headerLabel, entries) {
       if (!D) return;
@@ -2310,7 +2313,7 @@
         if (!ext || !AUX_SWITCHABLE_EXTS.has(ext)) continue;
         const hostEl = resolveAuxMountHost(viewEl);
         if (auxSwitchByHost.has(hostEl) || hasMountedAuxAncestor(hostEl)) continue;
-        const portal = getOverlayPortal();
+        const portal = getAuxPortal();
         if (!portal) continue;
         const layer = markNoTranslate(D.createElement('div'));
         layer.className = 'ag-omni-aux-layer';
@@ -2665,7 +2668,7 @@ D.removeEventListener('click', onDocClickCapture, true); D.removeEventListener('
 D.removeEventListener('keydown', onDocKeyDown, true); D.removeEventListener('mousemove', onDocPointerMove, { passive: true });
 D.removeEventListener('visibilitychange', onWindowBlurOrScroll); D.removeEventListener('scroll', onWindowBlurOrScroll, { capture: true, passive: true });
 try { D.getElementById?.(STYLE_EL_ID)?.remove?.(); } catch (_) {}
-if (removeRootAttrs) { const pr = D.getElementById?.('ag-prism-overlay-portal'); if (pr && !pr.children?.length) try { pr.remove(); } catch (_) {} }
+if (removeRootAttrs) for (const id of ['ag-prism-overlay-portal', 'ag-prism-aux-portal']) { const pr = D.getElementById?.(id); if (pr && !pr.children?.length) try { pr.remove(); } catch (_) {} }
 if (D.documentElement) {
 D.documentElement.removeAttribute?.('data-ag-omni-hover-token');
 if (removeRootAttrs) { D.documentElement.removeAttribute?.('data-ag-prism-omni'); D.documentElement.removeAttribute?.('data-ag-prism-link-target'); }
