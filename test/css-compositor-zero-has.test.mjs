@@ -596,6 +596,34 @@ test('sidebar conversation rows unify padding-left:30px!important so pinned rows
   }
 });
 
+test('sidebar top nav rule covers Customizations nav button so all 3 nav items share one 13px/31px visual contract (issue: host 16px font mismatch)', () => {
+  const flatRules = [...flatStyleCss.matchAll(/([^{}]+)\{([^{}]+)\}/g)];
+  const navFontRules = flatRules.filter((m) => m[2].includes('font-size:13px!important') && m[2].includes('height:31px!important'));
+  assert.ok(navFontRules.length >= 1, 'flattened CSS must contain the sidebar top nav restyle rule');
+  const sel = navFontRules[0][1].trim();
+  assert.ok(sel.includes('[data-testid="new-conversation-button"]'), `nav rule must still cover new-conversation-button: ${sel}`);
+  assert.ok(sel.includes('[data-testid="automations-button"]'), `nav rule must still cover automations-button: ${sel}`);
+  assert.ok(
+    sel.includes('[data-testid="sidebar-navigation-items"]>:is(button,a)'),
+    `nav rule must cover direct button/a children of [data-testid="sidebar-navigation-items"] so the Customizations nav entry (no stable testid) matches: ${sel}`
+  );
+  // Scope discipline: rule must stay inside the sidebarRestyle gate and must not hit other sidebar regions
+  assert.ok(sel.startsWith('html[data-ag-cs-style][data-ag-cs-sidebar="on"]'), `nav rule must remain gated behind data-ag-cs-sidebar="on": ${sel}`);
+  assert.equal(
+    /conversation-row-sidebar|section-header|project-header/.test(sel),
+    false,
+    `nav rule must not leak into conversation rows, section headers or project headers: ${sel}`
+  );
+  // Collapsed narrow sidebar override must still center the same widened nav target as a 36x36 glyph-only button
+  const collapsedRules = flatRules.filter((m) => m[2].includes('font-size:0!important') && m[1].includes('sidebar-collapsed'));
+  assert.ok(collapsedRules.length >= 1, 'flattened CSS must retain collapsed sidebar nav icon override');
+  const collapsedSel = collapsedRules[0][1];
+  assert.ok(
+    collapsedSel.includes('[data-testid="sidebar-navigation-items"]'),
+    `collapsed sidebar override must keep covering sidebar-navigation-items descendants: ${collapsedSel}`
+  );
+});
+
 test('Wave P3-B: overview-panel frosted-glass GPU layer decoupling & Top expensive selector pruning (0 :has, 0 steps, 100% ASCII)', () => {
   // 1) 100% ASCII, 0 :has(, 0 steps(
   assert.equal(/[^\x00-\x7f]/.test(styleCss), false, 'style.css must remain 100% ASCII');
