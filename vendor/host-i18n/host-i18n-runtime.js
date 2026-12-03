@@ -2271,13 +2271,7 @@ else missedWhilePaused = true;
  return;
  }
 if (rafId === null) {
-var _b = !hasCustomRaf ? getHostDomBus() : null;
-if (_b && isFn(_b.scheduleTask)) {
-rafId = 'bus';
-_b.scheduleTask('conv:host-i18n-flush', flushPendingNodes, { priority: 'background' });
- } else {
 rafId = rafFn(flushPendingNodes);
- }
  }
  }
 function inspectExternalDelayedMutation(node) {
@@ -2726,7 +2720,7 @@ if (!pausedNow && pendingNodes.length > 0) scheduleFlush();
 if (domBusInst && isFn(domBusInst.subscribe)) {
 observer = {
 observe: function () {
-if (!busDomUnsub) busDomUnsub = domBusInst.subscribe('host-i18n-dom', onDomMutations, { doc: doc, win: win, priority: 'low', observeOptions: { childList: true, subtree: true } });
+if (!busDomUnsub) busDomUnsub = domBusInst.subscribe('host-i18n-dom', onDomMutations, { doc: doc, win: win, priority: 'normal', observeOptions: { childList: true, subtree: true } });
  },
 disconnect: function (hard) {
 if (hard && busDomUnsub) { try { busDomUnsub(); } catch (e) {} busDomUnsub = null; }

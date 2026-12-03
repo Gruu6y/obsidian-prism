@@ -4129,6 +4129,7 @@ test('domBus omits global characterData:true and capture pointerenter O(1) skips
     // 1) domBus subscription must NOT subscribe global characterData:true
     const domSub = subscriptions.find((s) => s.id === 'host-i18n-dom');
     assert.ok(domSub, 'host-i18n must subscribe via __agDomBus when available');
+    assert.equal(domSub.opts?.priority, 'normal', 'Issue #265: visible translation work must use normal priority, not the streaming/scroll-throttled low lane');
     assert.notEqual(domSub.opts?.observeOptions?.characterData, true, 'host-i18n-dom must not enable global characterData:true on domBus');
     assert.notEqual(domSub.opts?.characterData, true, 'host-i18n-dom opts.characterData must not be true');
 
@@ -4152,6 +4153,59 @@ test('domBus omits global characterData:true and capture pointerenter O(1) skips
     assert.ok(env.timers.size >= 1, 'Hovering interactive button must still schedule trailing tooltip scan');
     env.advanceTime(200);
     assert.equal(lateTip.textContent, '复制', 'Trailing scan from interactive trigger must translate delayed tooltip');
+  } finally {
+    inst.destroy();
+  }
+});
+
+test('Issue #265: visible pendingNodes flush uses requestAnimationFrame instead of DomBus background tasks', () => {
+  const env = createTestEnv(1000);
+  let backgroundTasks = 0;
+  const subscriptions = [];
+  env.win.requestAnimationFrame = env.rafFn;
+  env.win.cancelAnimationFrame = env.cancelRafFn;
+  env.win.__agDomBus = {
+    subscribe(id, cb, opts) {
+      subscriptions.push({ id, cb, opts });
+      return () => {};
+    },
+    scheduleTask() {
+      backgroundTasks++;
+      return () => {};
+    },
+    runChunked(items, fn) {
+      for (let i = 0; i < items.length; i++) fn(items[i], i);
+      return Promise.resolve();
+    },
+  };
+  const root = env.makeEl('div');
+  const initialButton = env.makeEl('button', { text: 'Settings' });
+  root.append(initialButton);
+  env.doc.body.append(root);
+  const inst = runtime.mountHostI18n({
+    root: env.win,
+    doc: env.doc,
+    dict: { exact: { Settings: '设置' }, patterns: [] },
+    mode: 'on',
+    nowFn: env.nowFn,
+    setTimeoutFn: env.setTimeoutFn,
+    clearTimeoutFn: env.clearTimeoutFn,
+  });
+  try {
+    assert.equal(initialButton.textContent, '设置');
+    const subscription = subscriptions.find((s) => s.id === 'host-i18n-dom');
+    assert.ok(subscription, 'mount must register a DomBus subscription');
+    assert.equal(subscription.opts.priority, 'normal');
+    backgroundTasks = 0;
+
+    const streamedButton = env.makeEl('button', { text: 'Settings' });
+    root.append(streamedButton);
+    subscription.cb([{ type: 'childList', target: root, addedNodes: [streamedButton] }]);
+    assert.equal(streamedButton.textContent, 'Settings', 'new visible content is queued until the next animation frame');
+    assert.equal(backgroundTasks, 0, 'pendingNodes must never enter the idle/background task queue');
+    assert.equal(env.timers.size, 1, 'one requestAnimationFrame callback must be scheduled');
+    env.flushRafOnly();
+    assert.equal(streamedButton.textContent, '设置', 'the next animation frame must translate newly streamed visible content');
   } finally {
     inst.destroy();
   }
