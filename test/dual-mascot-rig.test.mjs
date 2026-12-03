@@ -1093,12 +1093,12 @@ test('Red-team regressions: wide rebound (reducedMotion=false), narrower restore
       const q = rafQueue.splice(0);
       for (const fn of q) fn(performance.now());
     };
+    let fakeNow = performance.now();
     const flushBallistic = async (steps = 90) => {
-      let now = performance.now();
       for (let i = 0; i < steps && rafQueue.length > 0; i++) {
-        now += 16.7;
+        fakeNow += 16.7;
         const q = rafQueue.splice(0);
-        for (const fn of q) fn(now);
+        for (const fn of q) fn(fakeNow);
       }
     };
     const waitRebound = async (pred, maxMs = 1200) => {
