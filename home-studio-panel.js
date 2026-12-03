@@ -53,7 +53,7 @@
   const decUri = (v) => { const s = String(v || '').trim(); try { return s ? decodeURIComponent(s) : ''; } catch { return s; } };
   const packScope = (pfx, v) => { const c = decUri(v).toLowerCase().replace(/[^a-z0-9._:@-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64); return !c || /^(?:__proto__|constructor|prototype)$/.test(c) ? '' : `${pfx}:${c}`; };
   const mkRem = (k, v) => (/^ssh(?:-remote)?$/i.test(k) ? packScope('ssh', v) : packScope('remote', `${k.toLowerCase()}-${v}`));
-  const extractScopeFromUri = (u) => { const s = decUri(u), m = s && (s.match(/[?&#]remoteAuthority=([^&#\s]+)/i)?.[1] || s).match(/(?:^|vscode-remote:\/\/)([a-z0-9_-]+)\+([^/&#?\s]+)/i); return m ? mkRem(m[1], m[2]) : ''; };
+  const extractScopeFromUri=(u)=>{const m=decUri(u).match(/(?:[?&#]remoteAuthority=|^vscode-remote:\/\/)([a-z0-9_-]+)\+([^/&#?\s]+)/i);return m?mkRem(m[1],m[2]):'';};
   const normalizeScopeKey = (raw) => {
     const s = String(raw || '').trim();
     if (!s) return '';
