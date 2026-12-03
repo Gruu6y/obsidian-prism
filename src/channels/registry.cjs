@@ -288,10 +288,11 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     files: [
       'src/runtime/i18n-tr-locale.js', 'i18n-locales.js', 'assets/brand-mark-svg.js', 'vendor/clawd-mascot/tavern-atlas-data.js',
       'vendor/clawd-mascot/octopath-stage-webgl.js', 'src/runtime/i18n-ext-beta4.js',
+      'src/runtime/mascot-bond-core.js', 'src/runtime/mascot-bond-i18n.js', 'src/runtime/mascot-codex-ui.js',
       'settings-panel.js', 'src/runtime/settings-ext-beta4.js',
     ],
     mountGlobal: '__agPrismSettingsPanel', probeKey: 'hasSettingsPanel',
-    probeExtraKeys: ['needsSettingsChannel'], budgetBytes: 500 * 1024,
+    probeExtraKeys: ['needsSettingsChannel'], budgetBytes: 560 * 1024,
     probeLines: [
       'hasSettingsPanel: Boolean((window.__agPrismSettingsPanel || globalThis.__agPrismSettingsPanel) && window.__agCsLocales && window.__agCsLocales.__isFullLocales)',
       "hasSettingsDialog: Boolean(document.querySelector('[role=\"dialog\"]') || document.getElementById('ag-cs-settings-sec'))",
@@ -308,8 +309,8 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   defineSpec({
     id: 'mascot', channelNumber: 10, order: 100, tier: 'addon',
-    label: 'Dual Mascot Rig', configKeys: ['mascot'], files: ['src/runtime/mascot-hop-transition.js', 'dual-mascot-rig.js'],
-    mountGlobal: '__agDualMascotRig', budgetBytes: 128 * 1024,
+    label: 'Dual Mascot Rig', configKeys: ['mascot'], files: ['src/runtime/mascot-hop-transition.js', 'src/runtime/mascot-bond-core.js', 'dual-mascot-rig.js'],
+    mountGlobal: '__agDualMascotRig', budgetBytes: 144 * 1024,
     probeLines: [
       'hasMascot: Boolean(window.__agDualMascotRig || globalThis.__agDualMascotRig)',
       "mascotCodeHash: String((window.__agDualMascotRig || globalThis.__agDualMascotRig)?.__prismCodeHash || '')",

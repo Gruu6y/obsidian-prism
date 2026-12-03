@@ -208,14 +208,20 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     const atlasPath = path.join(rootDir, 'vendor', 'clawd-mascot', 'tavern-atlas-data.js');
     const stageGlPath = path.join(rootDir, 'vendor', 'clawd-mascot', 'octopath-stage-webgl.js');
     const i18nExtPath = path.join(rootDir, 'src', 'runtime', 'i18n-ext-beta4.js');
+    const bondCorePath = path.join(rootDir, 'src', 'runtime', 'mascot-bond-core.js');
+    const bondI18nPath = path.join(rootDir, 'src', 'runtime', 'mascot-bond-i18n.js');
+    const codexUiPath = path.join(rootDir, 'src', 'runtime', 'mascot-codex-ui.js');
     const setExtPath = path.join(rootDir, 'src', 'runtime', 'settings-ext-beta4.js');
     const hasLocTr = fs.existsSync(locTrPath);
     const hasBrand = fs.existsSync(brandPath);
     const hasAtlas = fs.existsSync(atlasPath);
     const hasStageGl = fs.existsSync(stageGlPath);
     const hasI18nExt = fs.existsSync(i18nExtPath);
+    const hasBondCore = fs.existsSync(bondCorePath);
+    const hasBondI18n = fs.existsSync(bondI18nPath);
+    const hasCodexUi = fs.existsSync(codexUiPath);
     const hasSetExt = fs.existsSync(setExtPath);
-    const sig = `${hasLocTr ? getFileSig(locTrPath) : '0'}|${getFileSig(locPath)}|${hasBrand ? getFileSig(brandPath) : '0'}|${hasAtlas ? getFileSig(atlasPath) : '0'}|${hasStageGl ? getFileSig(stageGlPath) : '0'}|${getFileSig(setPath)}|${hasI18nExt ? getFileSig(i18nExtPath) : '0'}|${hasSetExt ? getFileSig(setExtPath) : '0'}`;
+    const sig = `${hasLocTr ? getFileSig(locTrPath) : '0'}|${getFileSig(locPath)}|${hasBrand ? getFileSig(brandPath) : '0'}|${hasAtlas ? getFileSig(atlasPath) : '0'}|${hasStageGl ? getFileSig(stageGlPath) : '0'}|${getFileSig(setPath)}|${hasI18nExt ? getFileSig(i18nExtPath) : '0'}|${hasBondCore ? getFileSig(bondCorePath) : '0'}|${hasBondI18n ? getFileSig(bondI18nPath) : '0'}|${hasCodexUi ? getFileSig(codexUiPath) : '0'}|${hasSetExt ? getFileSig(setExtPath) : '0'}`;
     const cachePath = resolveBundleCachePathOption(opts);
     const curMem = bundleCache.getChannelMemCache('settings');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
@@ -228,6 +234,9 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     if (hasAtlas) fileEntries.push({ rel: 'vendor/clawd-mascot/tavern-atlas-data.js', fullPath: atlasPath });
     if (hasStageGl) fileEntries.push({ rel: 'vendor/clawd-mascot/octopath-stage-webgl.js', fullPath: stageGlPath });
     if (hasI18nExt) fileEntries.push({ rel: 'src/runtime/i18n-ext-beta4.js', fullPath: i18nExtPath });
+    if (hasBondCore) fileEntries.push({ rel: 'src/runtime/mascot-bond-core.js', fullPath: bondCorePath });
+    if (hasBondI18n) fileEntries.push({ rel: 'src/runtime/mascot-bond-i18n.js', fullPath: bondI18nPath });
+    if (hasCodexUi) fileEntries.push({ rel: 'src/runtime/mascot-codex-ui.js', fullPath: codexUiPath });
     fileEntries.push({ rel: 'settings-panel.js', fullPath: setPath });
     if (hasSetExt) fileEntries.push({ rel: 'src/runtime/settings-ext-beta4.js', fullPath: setExtPath });
     return bundleCache.resolveChannelAssetsWithDiskCache({
@@ -255,6 +264,9 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
           const packedExt = packTextJsExpr(extJson, 5600);
           parts.push(`(()=>{const L=['zh-CN','zh-TW','en','ja','ko','es','fr','de','tr'],I=Object.fromEntries(L.map((l,i)=>[l,i])),T=JSON.parse(${packedExt}),n=l=>{const r=typeof l==='string'?l.trim().toLowerCase().replace(/_/g,'-'):'';if(!r||r==='auto')return'en';if(r==='zh-tw'||r==='zh-hk'||r==='zh-mo'||r==='zh-hant'||r.startsWith('zh-hant-'))return'zh-TW';if(r==='zh'||r==='zh-cn'||r==='zh-hans'||r.startsWith('zh-')||r==='yue'||r.startsWith('yue-'))return'zh-CN';if(r==='tr'||r.startsWith('tr-')||r==='turkish'||r==='t\\u00fcrk\\u00e7e'||r==='turkce')return'tr';for(const c of['ja','ko','es','fr','de'])if(r===c||r.startsWith(c+'-'))return c;return'en'},g=l=>{const x=I[n(l)]??2,o={};for(const k of Object.keys(T))o[k]=T[k][x];return o},a={LOCALES:L,TABLE:T,normalizeLocale:n,getStrings:g,mergeIntoUiStrings:(b,l)=>Object.assign({},b||{},g(l))};globalThis.__agPrismI18nExtBeta4=a;if(typeof window!=='undefined')window.__agPrismI18nExtBeta4=a})()`);
         }
+        if (hasBondCore) parts.push(minifySingleSource(fs.readFileSync(bondCorePath, 'utf8'), { allowMemberProps: false }));
+        if (hasBondI18n) parts.push(minifySingleSource(fs.readFileSync(bondI18nPath, 'utf8'), { allowMemberProps: false }));
+        if (hasCodexUi) parts.push(minifySingleSource(fs.readFileSync(codexUiPath, 'utf8'), { allowMemberProps: false }));
         parts.push(minifySingleSource(fs.readFileSync(setPath, 'utf8'), { allowMemberProps: false }));
         if (hasSetExt) parts.push(minifySingleSource(fs.readFileSync(setExtPath, 'utf8'), { allowMemberProps: false }));
         const minRuntime = parts.join(';\n');
@@ -341,12 +353,14 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 
   function readCompiledMascotAssets(opts = null) {
     const hopPath = path.join(rootDir, 'src', 'runtime', 'mascot-hop-transition.js');
+    const bondCorePath = path.join(rootDir, 'src', 'runtime', 'mascot-bond-core.js');
     const mascotPath = path.join(rootDir, 'dual-mascot-rig.js');
     if (!fs.existsSync(mascotPath)) {
       return { sig: '', minRuntime: '', codeHash: '' };
     }
     const hasHop = fs.existsSync(hopPath);
-    const sig = `${hasHop ? getFileSig(hopPath) : '0'}|${getFileSig(mascotPath)}`;
+    const hasBondCore = fs.existsSync(bondCorePath);
+    const sig = `${hasHop ? getFileSig(hopPath) : '0'}|${hasBondCore ? getFileSig(bondCorePath) : '0'}|${getFileSig(mascotPath)}`;
     const cachePath = resolveBundleCachePathOption(opts);
     const curMem = bundleCache.getChannelMemCache('mascot');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
@@ -354,6 +368,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     }
     const fileEntries = [];
     if (hasHop) fileEntries.push({ rel: 'src/runtime/mascot-hop-transition.js', fullPath: hopPath });
+    if (hasBondCore) fileEntries.push({ rel: 'src/runtime/mascot-bond-core.js', fullPath: bondCorePath });
     fileEntries.push({ rel: 'dual-mascot-rig.js', fullPath: mascotPath });
     return bundleCache.resolveChannelAssetsWithDiskCache({
       channelName: 'mascot',
@@ -363,6 +378,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       compileFn: () => {
         const parts = [];
         if (hasHop) parts.push(minifySingleSource(fs.readFileSync(hopPath, 'utf8'), { allowMemberProps: false }));
+        if (hasBondCore) parts.push(minifySingleSource(fs.readFileSync(bondCorePath, 'utf8'), { allowMemberProps: false }));
         parts.push(minifySingleSource(fs.readFileSync(mascotPath, 'utf8'), { allowMemberProps: false }));
         const minRuntime = parts.join(';\n');
         const codeHash = computeHash(minRuntime);

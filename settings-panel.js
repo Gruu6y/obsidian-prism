@@ -617,6 +617,7 @@
     let isOpen = false;
     let disposed = false;
     let rafId = 0;
+    let cxP = false, cxU = null;
     let lastDrawAt = 0;
     let lastStepAt = 0;
     let frameCount = 0;
@@ -837,6 +838,7 @@
           p.btn.style.background = act ? 'color-mix(in srgb, var(--ag-cs-accent, #60a5fa) 18%, transparent)' : 'transparent';
         }
       }
+      cxU?.sync?.();
     };
 
     // Canvas 坐标映射（250ms 矩形缓存，避免 pointermove 强制回流）
@@ -1328,10 +1330,11 @@
         return;
       }
       drawStageFrame(ts || nowMs(), false);
-      if (isOpen && !disposed && !doc.hidden && !isReducedMotion()) {
+      if (isOpen && !disposed && !doc.hidden && !cxP && !isReducedMotion()) {
         rafId = reqAF(stepLoop);
       }
     };
+    const rLp=()=>{if(isOpen&&!disposed&&!doc.hidden&&!cxP){drawStageFrame(nowMs(),true);if(!rafId&&!isReducedMotion())rafId=reqAF(stepLoop);}};
 
     const onDocKeyDown = (ev) => {
       if (!isOpen) return;
@@ -1345,12 +1348,8 @@
     const onDocVisChange = () => {
       if (!isOpen) return;
       if (view.isConnected === false) { closeStage(); return; }
-      if (doc.hidden) {
-        reclaimStageVram();
-      } else {
-        drawStageFrame(nowMs(), true);
-        if (!rafId && !isReducedMotion()) rafId = reqAF(stepLoop);
-      }
+      if (doc.hidden) reclaimStageVram();
+      else rLp();
     };
 
     let detachMos = [];
@@ -1391,16 +1390,16 @@
         slotStates[idx].light = slotCountOf(r, sl.key) > 0 ? 1 : 0;
         slotStates[idx].cheerUntil = slotStates[idx].farewellUntil = 0;
       });
-      syncStageControls();
+      cxP = false; syncStageControls(); cxU?.onOpen?.();
       doc.addEventListener?.('keydown', onDocKeyDown, true);
       doc.addEventListener?.('visibilitychange', onDocVisChange);
       startDetachObserver();
-      if (!doc.hidden) { drawStageFrame(nowMs(), true); if (!isReducedMotion()) rafId = reqAF(stepLoop); }
+      rLp();
     };
 
     const closeStage = () => {
       if (!isOpen) return;
-      isOpen = false; hoveredSlot = -1; ptrInside = false;
+      isOpen = false; hoveredSlot = -1; ptrInside = false; cxP = false; cxU?.onClose?.();
       clrRect();
       win?.removeEventListener?.('resize', clrRect);
       stopDetachObserver();
@@ -1419,7 +1418,7 @@
 
     const disposeStage = () => {
       if (disposed) return;
-      closeStage();
+      closeStage(); cxU?.dispose?.();
       win?.removeEventListener?.('resize', clrRect);
       stopDetachObserver();
       disposed = true;
@@ -1451,10 +1450,12 @@
         ptrNormX = nx; ptrNormY = ny; ptrInside = Boolean(inside);
         webglStage?.setPointer?.(nx, ny, Boolean(inside));
       },
-      hoverSlot: (idx) => { hoveredSlot = idx; if (isOpen) drawStageFrame(nowMs(), true); },
+      hoverSlot: (idx) => { hoveredSlot = idx; if (isOpen && !cxP) drawStageFrame(nowMs(), true); },
       clickSlot: (idx) => { if (isOpen) toggleStageSlot(idx); },
-      renderNow: () => { if (isOpen) drawStageFrame(nowMs(), true); },
+      renderNow: () => { if (isOpen && !cxP) drawStageFrame(nowMs(), true); },
+      setPaused: (p) => { cxP = !!p; cxP ? stopLoop() : rLp(); },
     };
+    cxU=(G.__agPrismMascotCodexUi||win?.__agPrismMascotCodexUi)?.attachToStage?.({doc,win,view,hdrRight,api,getLang,uiText});
     sec.__agMascotStageApi = api;
     return api;
   };

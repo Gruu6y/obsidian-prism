@@ -275,7 +275,9 @@ const SETTINGS_REMOVE_EXPRESSION = `(() => {
     sec?.remove?.();
   } catch {}
   try { (window.__agPrismSettingsExtBeta4 || globalThis.__agPrismSettingsExtBeta4)?.dispose?.(document); } catch {}
+  try { (window.__agPrismMascotCodexUi || globalThis.__agPrismMascotCodexUi)?.dispose?.(document); } catch {}
   try { document.getElementById?.('ag-prism-settings-ext-beta4-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-mascot-codex-css')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-local-fonts-list')?.remove?.(); } catch {}
   try { delete window.__agPrismSettingsPanel; } catch {}
   try { delete globalThis.__agPrismSettingsPanel; } catch {}
@@ -283,6 +285,16 @@ const SETTINGS_REMOVE_EXPRESSION = `(() => {
   try { delete globalThis.__agPrismSettingsExtBeta4; } catch {}
   try { delete window.__agPrismI18nExtBeta4; } catch {}
   try { delete globalThis.__agPrismI18nExtBeta4; } catch {}
+  try { delete window.__agPrismMascotCodexUi; } catch {}
+  try { delete globalThis.__agPrismMascotCodexUi; } catch {}
+  try { delete window.__agPrismMascotBondI18n; } catch {}
+  try { delete globalThis.__agPrismMascotBondI18n; } catch {}
+  try {
+    if (!window.__agDualMascotRig && !globalThis.__agDualMascotRig) {
+      delete window.__agPrismMascotBond;
+      delete globalThis.__agPrismMascotBond;
+    }
+  } catch {}
   try { delete window.__agPrismBrandLogoSvg; } catch {}
   try { delete globalThis.__agPrismBrandLogoSvg; } catch {}
   try { delete window.__agOctopathStageWebGL; } catch {}
@@ -312,6 +324,12 @@ const MASCOT_REMOVE_EXPRESSION = `(() => {
   try { delete globalThis.__agPrismMascotArt; } catch {}
   try { delete window.__agPrismMascotHop; } catch {}
   try { delete globalThis.__agPrismMascotHop; } catch {}
+  try {
+    if (!window.__agPrismSettingsPanel && !globalThis.__agPrismSettingsPanel) {
+      delete window.__agPrismMascotBond;
+      delete globalThis.__agPrismMascotBond;
+    }
+  } catch {}
   return { ok: true, status: 'off' };
 })()`;
 

@@ -314,7 +314,7 @@ test('3) Deterministic diurnal 4-slot auto rotation + /schedule 30-minute hourgl
   }
 });
 
-test('4) pointer-events: none, 3-layer GPU CSS hygiene (0 filter:blur, 0 :has(, 0 innerHTML, light-theme dim, pause rules) & Ch1 +0B / mascot<=131072B', () => {
+test('4) pointer-events: none, 3-layer GPU CSS hygiene (0 filter:blur, 0 :has(, 0 innerHTML, light-theme dim, pause rules) & Ch1 +0B / mascot<=147456B', () => {
   const env = createHabitatMockEnv();
   const stage = rig.mountDualMascotStage(env.hostEl, { miniPileEnabled: false, reducedMotion: true });
   try {
@@ -384,11 +384,11 @@ test('4) pointer-events: none, 3-layer GPU CSS hygiene (0 filter:blur, 0 :has(, 
     assert.equal(braces, 0);
     assert.equal(parens, 0);
 
-    // Runtime mascot channel off => 0 B; enabled => <= 131,072 B
+    // Runtime mascot channel off => 0 B; enabled => <= chMascot.budgetBytes (147,456 B)
     const chMascot = cdp.findChannel('mascot');
     assert.equal(chMascot.build({ ...cdp.DEFAULT_CONFIG, mascot: 'off' }, { noDiskCache: true }), '');
     const compiledBytes = Buffer.byteLength(chMascot.build({ ...cdp.DEFAULT_CONFIG, mascot: 'crab' }, { noDiskCache: true }), 'utf8');
-    assert.ok(compiledBytes <= 131072, `Ch10 mascot compiled ${compiledBytes} B exceeds 131072 B`);
+    assert.ok(compiledBytes <= chMascot.budgetBytes, `Ch10 mascot compiled ${compiledBytes} B exceeds ${chMascot.budgetBytes} B`);
 
     const rigSrc = fs.readFileSync(path.join(ROOT, 'dual-mascot-rig.js'), 'utf8');
     assert.equal(/\.innerHTML\s*=/.test(rigSrc), false);

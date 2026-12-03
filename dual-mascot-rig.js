@@ -1518,10 +1518,9 @@
       pairCooldowns.set(key, now + cdMs);
       return true;
     };
+    let bnd = null;
     let lastInteraction = { type: null, pair: null, at: 0, tick: -1 };
-    const recordInteraction = (type, pair, now = nowMs()) => {
-      lastInteraction = { type, pair, at: now, tick: tickIdx };
-    };
+    const recordInteraction = (type, pair, now = nowMs()) => { lastInteraction = { type, pair, at: now, tick: tickIdx }; if (!disposed) bnd?.ri(type, pair, now); };
     let pauseTimer = 0;
     let theaterTimer = 0;
     let theaterCursor = 0;
@@ -2043,6 +2042,7 @@
       const chain = getTowerMembers(anyId);
       return chain.length ? getEnt(chain[chain.length - 1]) : getEnt(anyId);
     };
+    bnd = (win?.__agPrismMascotBond || (typeof globalThis !== 'undefined' && globalThis.__agPrismMascotBond) || (typeof require === 'function' ? require('./src/runtime/mascot-bond-core.js') : null))?.mountRigBond?.(win, { storage: options.storage, nowFn: nowMs, mains: activeMainActors, workers: workingActors, tower: getTowerMembers, ent: getEnt, isMini: isMiniEnt });
 
     const listAllTowers = () => {
       const out = [];
@@ -2429,16 +2429,19 @@
     };
     const scatterCrabsNear = (hx) => {
       if (!miniPileEnabled || reducedMotion) return;
+      let hit = 0;
       miniCrabs.forEach((mc, idx) => {
         if (mc.act && mc.act.type === 'ride') return;
         const d = crabHostCenter(mc) - hx;
         if (abs(d) >= 64) return;
+        hit = 1;
         const dir = d >= 0 ? 1 : -1, x0 = crabSafeX(mc.lastX), far = crabSafeX(x0 + dir * 26);
         mc.act = {
           type: 'scatter', start: tickIdx + (idx % 2),
           segs: [mkSeg(5, x0, far, 'walk', { arc: 6 }), mkSeg(4, far, far, 'still', { face: -dir }), mkSeg(9, far, x0, 'walk')],
         };
       });
+      if (hit) bnd?.rb('mini_crabs');
     };
     let crabSerial = 0;
     const runCrabChase = (force) => {
@@ -2519,6 +2522,7 @@
         startClip(clawd, 'happy', 700, { sym: 'spark' });
         renderAllFrames();
       });
+      bnd?.rb('mini_crabs', 0, now);
       return true;
     };
 
@@ -3006,6 +3010,7 @@
             return;
           }
           startClip(actor, 'happy', 550, { sym: 'spark' });
+          bnd?.rb('poke', actor.kind, now);
           renderAllFrames(now);
           return;
         }
@@ -3043,6 +3048,7 @@
         actor.pokeCount = 0;
         startClip(actor, 'sulk', 3200, { mirror: true, sym: 'vein' });
       }
+      bnd?.rb('poke', actor.kind, now);
       renderAllFrames(now);
     };
 
@@ -3231,7 +3237,7 @@
           rstEnt(mover, { keepFly: true });
           mover.stackedOn = top.id; mover.y = mover.perchUntil = 0;
           if (!isMiniEnt(mover)) { mover.overridePose = 'happy'; mover.overrideUntil = now + 950; mover.sym = 'heart'; mover.symUntil = now + 1100; playSeq(mover, [['happy', 1, 2, -1]]); }
-          syncStack(); renderAllFrames(now); return true;
+          syncStack(); bnd?.rb('tower_stack', 't:' + top.id, now); renderAllFrames(now); return true;
         }
       }
       return false;
@@ -3420,7 +3426,7 @@
             if (!mini) {
               const steps = landingSteps(impact > 1.2 || bounces > 0 ? 2 : 1);
               playSeq(ent, steps);
-              if (ent.throws >= 3) { ent.throws = 0; startClip(ent, 'angry', 1400 + seqTotalMs(steps), { sym: 'vein' }); }
+              if (ent.throws >= 3) { ent.throws = 0; startClip(ent, 'angry', 1400 + seqTotalMs(steps), { sym: 'vein' }); bnd?.rb('toss_angry', ent.kind, now); }
             }
             enforceGroundSeparation();
             if (!mini) applyActorTransform(ent, now); else syncTower(ent, now);
@@ -3545,7 +3551,7 @@
         markActivity(); rstEnt(ent);
         if (!mini) {
           clearTimeout(petTimer);
-          petTimer = setTimeout(() => { if (!moved && !disposed) { petTriggered = true; startClip(ent, 'pet', 1100, { sym: 'heart' }); renderAllFrames(); } }, 360);
+          petTimer = setTimeout(() => { if (!moved && !disposed) { petTriggered = true; startClip(ent, 'pet', 1100, { sym: 'heart' }); bnd?.rb('pet', ent.kind); renderAllFrames(); } }, 360);
         }
       };
       const onMove = (evt) => {
@@ -3608,7 +3614,7 @@
           const mul = mini ? 0.78 : 0.85;
           startEntityBallistic(ent, ent.vx * mul, ent.vy * mul); moved = false; return;
         }
-        if (mini) { ent.bumpUntilTick = tickIdx + 6; ent.passHopUntilTick = tickIdx + 4; renderAllFrames(); }
+        if (mini) { ent.bumpUntilTick = tickIdx + 6; ent.passHopUntilTick = tickIdx + 4; bnd?.rb('mini_crabs'); renderAllFrames(); }
         else if (!petTriggered) triggerPoke(ent, true);
       };
       const cancelDragOnBlur = () => {
@@ -3895,10 +3901,11 @@
       const workers = workingActors();
       const leader = workers[0] || null;
       if (!leader) {
-        crabsWave();
+        crabsWave(); bnd?.rb('camp_handoff', [], now);
         renderAllFrames();
         return;
       }
+      bnd?.rb('camp_handoff', 1, now);
       const prevList = prevCamp ? campActors(prevCamp).filter((a) => !workers.includes(a)) : [];
       const old = prevList[0] || partnerActor();
       const hasOld = Boolean(old && old !== leader);
@@ -4075,18 +4082,19 @@
         recordInteraction('aura-complete', mains.length > 2 ? 'multi' : 'clawd-cat', now);
       },
       campSwitch() { campHandoff(); },
-      'model-shift'() { chromaGates.tuned = true; for (const w of workingActors()) gaze(w, 'left', 800, true, 'spark'); },
+      'model-shift'() { chromaGates.tuned = true; for (const w of workingActors()) gaze(w, 'left', 800, true, 'spark'); bnd?.rb('camp_handoff', 1); },
       'vial-opened'() { chromaGates.tuned = true; activeMainActors().forEach((a) => gaze(a, 'left', 820, false, 'spark')); },
       'code-copied'() {
         chromaGates.forged = true; const now = nowMs();
         for (const w of workingActors()) { w.nodY = PX; w.nodUntil = now + 180; w.sym = 'note'; w.symUntil = now + 850; }
+        bnd?.rb('code_copied', 1, now);
       },
-      'files-changed'() { chromaGates.forged = true; for (const w of workingActors()) startClip(w, 'salute', 780, { sym: 'spark' }); },
-      complete() { chromaGates.forged = true; celebrateDone(); },
-      orchestrator(p) { orchestrator = !!p.on; if (orchestrator) activeMainActors().forEach((a) => gaze(a, 'left', 900, true, 'spark')); },
+      'files-changed'() { chromaGates.forged = true; for (const w of workingActors()) startClip(w, 'salute', 780, { sym: 'spark' }); bnd?.rb('files_changed', 1); },
+      complete() { chromaGates.forged = true; celebrateDone(); bnd?.rb('task_complete'); },
+      orchestrator(p) { orchestrator = !!p.on; if (orchestrator) { activeMainActors().forEach((a) => gaze(a, 'left', 900, true, 'spark')); bnd?.rb('camp_handoff', 1); } },
       streamDone(p) {
         if (p.error) { activeMainActors().forEach((a) => startClip(a, 'worry', 1500, { sym: 'sweat' })); return; }
-        chromaGates.forged = true; celebrateDone();
+        chromaGates.forged = true; celebrateDone(); bnd?.rb('task_complete');
       },
       ripple(p) {
         const x = Number(p.x);
@@ -4096,12 +4104,14 @@
           gaze(a, dir, 700);
           if (a.kind === 'cat' || a.kind === 'dragon') { a.forceTwitchStart = tickIdx; a.forceTwitchSide = dir === 'left' ? 'L' : 'R'; }
         }
+        bnd?.rb('ripple_gaze');
       },
       send() {
         const workers = workingActors(), leader = workers[0] || null;
-        if (!leader) { crabsWave(); return; }
+        if (!leader) { crabsWave(); bnd?.rb('send_salute', []); return; }
         for (const w of workers) startClip(w, 'salute', 900, { sym: 'spark' });
         for (const p of activeMainActors()) if (!workers.includes(p)) startClip(p, 'lookNod', 1200, { face: faceToward(p, leader), param: 2 });
+        bnd?.rb('send_salute', 1);
       },
       'host-sleep'(p) { hostSleep = !!(p?.sleep); syncVis(); },
       'roof-land'() {
@@ -4145,7 +4155,7 @@
       if (isMiniEnt(rider)) rider.act = null;
       rider.stackedOn = top.id; rider.y = rider.vx = rider.vy = rider.rot = rider.perchUntil = 0;
       if (!isMiniEnt(rider)) { rider.seq = null; startClip(rider, 'happy', 900, { sym: 'heart' }); }
-      syncStack(); renderAllFrames(); return true;
+      syncStack(); bnd?.rb('tower_stack', 't:' + top.id); renderAllFrames(); return true;
     };
 
     const setOptA = (el, k, on, v) => (on ? el?.setAttribute?.(k, v) : el?.removeAttribute?.(k));
@@ -4386,6 +4396,7 @@
         if (isQ || /[!！]$/.test(tail)) {
           for (const a of mains) a.typeWriteUntil = 0;
           for (const w of workers) { startClip(w, isQ ? 'tilt' : 'wow', isQ ? 750 : 700, isQ ? { rot: -9, sym: 'q' } : { sym: 'bang' }); applyActorTransform(w, now); }
+          bnd?.rb('typing_punct', 1, now);
         } else {
           const sc = mains.find((a) => a.kind === 'clawd') || workers[0];
           if (sc && !sc.dragging && !sc.stackedOn) {
@@ -4450,9 +4461,12 @@
       getDebugState() { const snap = this.getLayoutSnapshot(); return { ...snap, habitat: { ...snap.habitat, preview: habitatPreview } }; },
       park(on = true) { if (!disposed) { parked = !!on; syncVis(); } },
       resume() { if (!disposed) { parked = false; syncHeartbeat(); if (canDrawNow()) renderAllFrames(); } },
-      syncPowerState: syncPwr, getHopBridge: getHopApi, destroy() { this.dispose(); },
+      syncPowerState: syncPwr, getHopBridge: getHopApi,
+      getBondState() { return bnd?.state() || null; },
+      flushBond() { return bnd?.flush() || false; },
+      destroy() { this.dispose(); },
       dispose() {
-        disposed = true; rim.on = false; rim.s = 0; rimSig = '0';
+        disposed = true; rim.on = false; rim.s = 0; rimSig = '0'; bnd?.dispose();
         try { getHopApi()?.cancelForStage?.(hostEl); } catch {}
         const liveMains = activeMainActors();
         for (const e of [...liveMains, ...miniCrabs]) if (e) { e.dragging = e.ballisticActive = false; e.rot = 0; }
