@@ -279,7 +279,11 @@ for (const l of [D.body?.[K_CL], de()?.[K_CL]]) if (l) {
 if (['theme-light', 'light-theme', 'light'].some((c) => l.contains(c))) return false;
 if (['theme-dark', 'dark', 'dark-theme'].some((c) => l.contains(c))) return true;
 }
-return true;
+const cs = de()?.style?.colorScheme;
+if (cs === 'light') return false;
+if (cs === 'dark') return true;
+const mm = safe(() => W.matchMedia?.('(prefers-color-scheme: light)')?.matches);
+return mm === true ? false : true;
 };
 
 const getEffectivePalette = () => pickOf(cfg.palette === 'claude' ? 'warm' : cfg.palette, 'obsidian|warm|host', 'obsidian');

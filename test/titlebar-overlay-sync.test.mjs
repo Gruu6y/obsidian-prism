@@ -18,6 +18,8 @@ function createOverlaySandbox(opts = {}) {
     hasPrismSheet = false,
     cssVars = null,
     initialConfig = {},
+    colorScheme = '',
+    systemDark = true,
   } = opts;
 
   const makeEl = (tag, doc) => {
@@ -119,6 +121,7 @@ function createOverlaySandbox(opts = {}) {
   html.appendChild(head);
   html.appendChild(body);
   doc.documentElement = html;
+  if (colorScheme) html.style.colorScheme = colorScheme;
   doc.head = head;
   doc.body = body;
 
@@ -190,6 +193,10 @@ function createOverlaySandbox(opts = {}) {
     },
     dispatchWindowEvent(ev) {
       for (const fn of [...(winListeners.get(ev) || [])]) fn({ type: ev });
+    },
+    matchMedia(query) {
+      const q = String(query);
+      return { matches: q.includes('dark') ? systemDark : q.includes('light') ? !systemDark : false };
     },
     getComputedStyle(el) {
       if (el !== html) return { getPropertyValue: () => '' };
@@ -374,6 +381,42 @@ test('titleBarOverlay: destroy() and REMOVE_EXPRESSION both restore host native 
     pluginEntries.some((e) => e.name === 'native-plugin/src/runtime/titlebar-overlay.js'),
     'collectNativePluginEntries must package native-plugin/src/runtime/titlebar-overlay.js'
   );
+});
+
+test('titleBarOverlay (#258): pre-class boot honors colorScheme and system light instead of dark fallback', () => {
+  const explicitLight = createOverlaySandbox({
+    bodyClass: 'theme-standalone',
+    colorScheme: 'light',
+    systemDark: true,
+  });
+  try {
+    assert.equal(explicitLight.html.getAttribute('data-ag-cs-theme'), 'light');
+    assert.deepEqual(plain(explicitLight.overlayCalls.at(-1)), { color: '#e8eef6', symbolColor: '#334155' });
+  } finally {
+    explicitLight.sb.__agPrism.destroy();
+  }
+
+  const systemLight = createOverlaySandbox({
+    bodyClass: 'theme-standalone',
+    systemDark: false,
+  });
+  try {
+    assert.equal(systemLight.html.getAttribute('data-ag-cs-theme'), 'light');
+    assert.deepEqual(plain(systemLight.overlayCalls.at(-1)), { color: '#e8eef6', symbolColor: '#334155' });
+  } finally {
+    systemLight.sb.__agPrism.destroy();
+  }
+
+  const systemDark = createOverlaySandbox({
+    bodyClass: 'theme-standalone',
+    systemDark: true,
+  });
+  try {
+    assert.equal(systemDark.html.getAttribute('data-ag-cs-theme'), 'dark');
+    assert.deepEqual(plain(systemDark.overlayCalls.at(-1)), { color: '#09090b', symbolColor: '#c4c4ce' });
+  } finally {
+    systemDark.sb.__agPrism.destroy();
+  }
 });
 
 test('titleBarOverlay (#129): re-asserts on window focus and coalesces burst resize events to 180ms debounce', () => {
