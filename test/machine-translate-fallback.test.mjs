@@ -26,6 +26,21 @@ const CANONICAL_9_LOCALES = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de
 const NON_CJK_LOCALES = ['en', 'ko', 'es', 'fr', 'de', 'tr'];
 const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 
+async function waitForCondition(check, message, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      if (check()) return;
+    } catch (err) {
+      lastError = err;
+    }
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  if (lastError) throw lastError;
+  assert.fail(message);
+}
+
 function mkTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
@@ -718,7 +733,10 @@ test('6) thought-client.js sync(cfg) clears stale failure cooldowns on mode/lang
 
   // Step 1: AI mode returns AI 429 -> reason must be 'ratelimit' (not mt_ratelimit)
   api.sync({ thoughtTranslate: 'ai', thoughtTrigger: 'expand', language: 'zh-CN', proxyMode: 'auto' });
-  await new Promise((r) => setTimeout(r, 70));
+  await waitForCondition(
+    () => panel.querySelector('.ag-prism-thought-error-bar'),
+    'AI failure must render error bar'
+  );
 
   const aiErrBar = panel.querySelector('.ag-prism-thought-error-bar');
   assert.ok(aiErrBar, 'AI failure must render error bar');
@@ -736,7 +754,10 @@ test('6) thought-client.js sync(cfg) clears stale failure cooldowns on mode/lang
   api.sync({ thoughtTranslate: 'machine', thoughtTrigger: 'expand', language: 'zh-CN', proxyMode: 'auto' });
   assert.equal(api.__toolSummaryFailedUntil.size, 0, 'Mode switch must clear toolSummaryFailedUntil immediately');
   assert.equal(api.__titleFailedUntil.size, 0, 'Mode switch must clear titleFailedUntil immediately');
-  await new Promise((r) => setTimeout(r, 70));
+  await waitForCondition(
+    () => panel.querySelector('.ag-prism-thought-error-bar')?.getAttribute('data-fail-reason') === 'mt_ratelimit',
+    'Machine 429 must render mt_ratelimit error bar'
+  );
 
   const mtErrBar = panel.querySelector('.ag-prism-thought-error-bar');
   assert.ok(mtErrBar, 'Machine 429 must render error bar');
@@ -750,7 +771,14 @@ test('6) thought-client.js sync(cfg) clears stale failure cooldowns on mode/lang
   for (const loc of CANONICAL_9_LOCALES) {
     nextStreamResponse = { ok: false, error: 'Machine translate rate-limited (HTTP 429): all routes rate-limited' };
     api.sync({ thoughtTranslate: 'machine', thoughtTrigger: 'expand', language: loc, proxyMode: 'auto' });
-    await new Promise((r) => setTimeout(r, 60));
+    await waitForCondition(
+      () => panel.querySelector('.ag-prism-thought-error-bar')?.getAttribute('data-fail-reason') === 'mt_ratelimit',
+      `mt_ratelimit error bar must render for ${loc}`
+    );
+    await waitForCondition(
+      () => (btn.querySelector('.ag-prism-thought-trigger-badge')?.textContent || '').length >= 4,
+      `mt_ratelimit badge missing for ${loc}`
+    );
     const bar = panel.querySelector('.ag-prism-thought-error-bar');
     assert.ok(bar, `mt_ratelimit error bar must render for ${loc}`);
     assert.equal(bar.getAttribute('data-fail-reason'), 'mt_ratelimit');
@@ -775,7 +803,10 @@ test('6) thought-client.js sync(cfg) clears stale failure cooldowns on mode/lang
   api.sync({ thoughtTranslate: 'machine', thoughtTrigger: 'expand', language: 'zh-CN', proxyMode: 'direct' });
   assert.equal(api.__toolSummaryFailedUntil.size, 0, 'proxyMode change must clear toolSummaryFailedUntil');
   assert.equal(api.__titleFailedUntil.size, 0, 'proxyMode change must clear titleFailedUntil');
-  await new Promise((r) => setTimeout(r, 70));
+  await waitForCondition(
+    () => panel.getAttribute('data-op-zh-ready') === '1',
+    'Switching proxyMode must clear failedSigs and succeed on immediate rescan'
+  );
   assert.equal(panel.getAttribute('data-op-zh-ready'), '1', 'Switching proxyMode must clear failedSigs and succeed on immediate rescan');
 
   api.destroy();
