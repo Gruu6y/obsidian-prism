@@ -21,6 +21,15 @@ const zhDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor/host-i18n/zh-C
 const SUPPORTED_8 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'];
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
+async function waitUntil(pred, timeoutMs = 3000, stepMs = 15) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (pred()) return true;
+    await new Promise((r) => setTimeout(r, stepMs));
+  }
+  return Boolean(pred());
+}
+
 function createMiniDom(htmlLang = 'en') {
   const listeners = new Map();
   class MiniNode {
@@ -505,8 +514,14 @@ test('Battle 2 hostLocalization="off": reverse English restoration, 3-tier gentl
     reversePatterns,
   });
 
-  // Allow rAF / initial scan to complete
-  await new Promise((r) => setTimeout(r, 30));
+  // The initial reverse-localization pass is frame-budgeted. Wait for all host
+  // nodes rather than assuming that one 30ms timer drains every pending slice.
+  await waitUntil(() => (
+    hostBtn1.textContent === 'App Settings' &&
+    hostBtn2.textContent === 'Action' &&
+    hostThought.textContent === 'Thought for 2m 15s' &&
+    hostTime.textContent === '5 minutes ago'
+  ));
 
   const st = inst.getStatus();
   assert.equal(st.mode, 'off');
@@ -539,7 +554,9 @@ test('Battle 2 hostLocalization="off": reverse English restoration, 3-tier gentl
   for (let i = 0; i < 4; i++) {
     tNode.nodeValue = '应用设置';
     mo._emit([{ type: 'characterData', target: tNode, addedNodes: [], removedNodes: [] }]);
-    await new Promise((r) => setTimeout(r, 28));
+    await waitUntil(() => (
+      hostBtn1.textContent === 'App Settings' || inst.getStatus().status === 'off-blocked'
+    ));
   }
   const stBlocked = inst.getStatus();
   assert.equal(stBlocked.status, 'off-blocked');
