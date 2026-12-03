@@ -30,6 +30,21 @@ async function waitUntil(pred, timeoutMs = 3000, stepMs = 15) {
   return Boolean(pred());
 }
 
+async function waitUntilStable(pred, stableMs = 60, timeoutMs = 3000, stepMs = 15) {
+  const deadline = Date.now() + timeoutMs;
+  let stableSince = null;
+  while (Date.now() < deadline) {
+    if (pred()) {
+      if (stableSince === null) stableSince = Date.now();
+      else if (Date.now() - stableSince >= stableMs) return true;
+    } else {
+      stableSince = null;
+    }
+    await new Promise((r) => setTimeout(r, stepMs));
+  }
+  return false;
+}
+
 function createMiniDom(htmlLang = 'en') {
   const listeners = new Map();
   class MiniNode {
@@ -514,9 +529,10 @@ test('Battle 2 hostLocalization="off": reverse English restoration, 3-tier gentl
     reversePatterns,
   });
 
-  // The initial reverse-localization pass is frame-budgeted. Wait for all host
-  // nodes rather than assuming that one 30ms timer drains every pending slice.
-  await waitUntil(() => (
+  // The initial reverse-localization pass is frame-budgeted. Wait for the
+  // English state to survive the RAF drain and 16ms conflict-retry window,
+  // rather than accepting a transient match between pending slices.
+  await waitUntilStable(() => (
     hostBtn1.textContent === 'App Settings' &&
     hostBtn2.textContent === 'Action' &&
     hostThought.textContent === 'Thought for 2m 15s' &&
