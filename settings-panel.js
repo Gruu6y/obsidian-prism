@@ -2551,7 +2551,8 @@ const closeDlg=(el)=>{const dlg=el?.closest?.('[role="dialog"]')||doc.querySelec
 const go3dDock=(el)=>{closeDlg(el);try{(getWin()?.__agPrismDock||G.__agPrismDock)?.open?.({tab:'workspace',subtab:'models',highlightSection:'periodicModelPicker'});}catch{}};
 const find3d=(d)=>{if(!isObj(d))return null;const n=(x)=>typeof x==='string'?{id:x}:x,f=(a)=>isArr(a)?n(a.find((p)=>(p?.id||p)==='periodic-keyboard-3d')):(isObj(a)?n(a['periodic-keyboard-3d']):null),p=f(d.packs),i=f(d.installed);return p&&i?{...p,...i,installed:p.installed!==!1&&i.installed!==!1,verified:p.verified!==!1&&i.verified!==!1,corrupted:!!(p.corrupted||i.corrupted),enabled:p.enabled!==!1&&i.enabled!==!1,disabled:p.disabled===!0||i.disabled===!0,sleeping:p.sleeping===!0||i.sleeping===!0}:(p||i);};
 const ok3d=(p)=>!!(p&&p.installed!==!1&&p.verified!==!1&&!p.corrupted&&p.enabled!==!1&&p.disabled!==!0&&p.sleeping!==!0&&p.status!=='corrupted'&&p.status!=='not_installed'&&p.status!=='disabled'&&p.status!=='sleeping');
-const probe3d=(chkOnly)=>{const W=getWin(),br=W?.__agPrismDockBridge||G.__agPrismDockBridge,c=W?.__agPrismDockCall||G.__agPrismDockCall,brOk=isFn(br?.call)&&(!isFn(br?.isOnline)||br.isOnline()!==!1);if(chkOnly)return isFn(c)||brOk;if(brOk)return Promise.resolve(br.call('dlc-state',{})).catch(()=>null);if(!isFn(c))return Promise.resolve(null);return new Promise((rs)=>{const id=9e5+(dlcQ++&65535),pvW=W?.__agPrismDockResolve,pvG=G?.__agPrismDockResolve;let dn=0;const fin=(x)=>{if(dn)return;dn=1;clearTimeout(tm);if(W&&W.__agPrismDockResolve===onR){if(pvW)W.__agPrismDockResolve=pvW;else delete W.__agPrismDockResolve;}if(G&&G!==W&&G.__agPrismDockResolve===onR){if(pvG)G.__agPrismDockResolve=pvG;else delete G.__agPrismDockResolve;}rs(x);};const onR=(ri,x)=>{if(!dn&&+ri===id)fin(x);else if(isFn(pvW))pvW(ri,x);else if(isFn(pvG))pvG(ri,x);};const tm=setTimeout(()=>fin(null),5e3);try{if(W)W.__agPrismDockResolve=onR;if(G&&G!==W)G.__agPrismDockResolve=onR;const rv=c(JSON.stringify({id,action:'dlc-state',payload:{}}));if(isFn(rv?.then))rv.then(fin,()=>fin(null));else if(isObj(rv)&&('ok'in rv||isArr(rv.packs)||isArr(rv.installed)))fin(rv);}catch{fin(null);}});};
+const callDockDaemon=(action,payload)=>{const W=getWin(),br=W?.__agPrismDockBridge||G.__agPrismDockBridge,c=W?.__agPrismDockCall||G.__agPrismDockCall,brOk=isFn(br?.call)&&(!isFn(br?.isOnline)||br.isOnline()!==!1);if(brOk)return Promise.resolve(br.call(action,payload||{})).catch(()=>null);if(!isFn(c))return Promise.resolve(null);return new Promise((rs)=>{const id=9e5+(dlcQ++&65535),pvW=W?.__agPrismDockResolve,pvG=G?.__agPrismDockResolve;let dn=0;const fin=(x)=>{if(dn)return;dn=1;clearTimeout(tm);if(W&&W.__agPrismDockResolve===onR){if(pvW)W.__agPrismDockResolve=pvW;else delete W.__agPrismDockResolve;}if(G&&G!==W&&G.__agPrismDockResolve===onR){if(pvG)G.__agPrismDockResolve=pvG;else delete G.__agPrismDockResolve;}rs(x);};const onR=(ri,x)=>{if(!dn&&+ri===id)fin(x);else if(isFn(pvW))pvW(ri,x);else if(isFn(pvG))pvG(ri,x);};const tm=setTimeout(()=>fin(null),5e3);try{if(W)W.__agPrismDockResolve=onR;if(G&&G!==W)G.__agPrismDockResolve=onR;const rv=c(JSON.stringify({id,action,payload:payload||{}}));if(isFn(rv?.then))rv.then(fin,()=>fin(null));else if(isObj(rv)&&('ok'in rv||isArr(rv.packs)||isArr(rv.installed)))fin(rv);}catch{fin(null);}});};
+const probe3d=(chkOnly)=>{if(chkOnly){const W=getWin(),br=W?.__agPrismDockBridge||G.__agPrismDockBridge;return isFn(W?.__agPrismDockCall||G.__agPrismDockCall)||(isFn(br?.call)&&(!isFn(br?.isOnline)||br.isOnline()!==!1));}return callDockDaemon('dlc-state',{});};
 
 const buildRow=(r)=>{
 const row=mkEl('div');sa(row,'data-ag-cs-row',r.key);
@@ -3258,18 +3259,14 @@ ap(groupsWrap,grpEl);
               win?.__agPrismThought?.getConfig ? win.__agPrismThought.getConfig() : win?.__agPrismThoughtBridge?.call?.({ action: 'get-config' })
             ).catch(() => null);
             const jsonStr = JSON.stringify(buildSanitizedConfigExport(cur, rawThought || null, version), null, 2);
-            try {
-              if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && isFn(URL.createObjectURL)) {
-                const url = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json;charset=utf-8' }));
-                const dl = mkEl('a');
-                dl.href = url;
-                dl.download = `obsidian-prism-settings-v${version}.json`;
-                dl.click?.();
-                setTimeout(() => URL.revokeObjectURL(url), 1500);
-              } else win?.navigator?.clipboard?.writeText?.(jsonStr)?.catch?.(() => {});
-            } catch {
-              win?.navigator?.clipboard?.writeText?.(jsonStr)?.catch?.(() => {});
+            const writeClip = (txt) => { try { win?.navigator?.clipboard?.writeText?.(txt)?.catch?.(() => {}); } catch {} };
+            const expRes = await callDockDaemon('config-export', {});
+            if (expRes?.ok && expRes.fileWritten && expRes.exportPath) {
+              writeClip(String(expRes.exportPath));
+              setCfgStatus(String(uNow.cfgExportOk || 'OK') + ' · ' + (expRes.exportFileName || 'backups/exports/'), 'ok');
+              return;
             }
+            writeClip(jsonStr);
             setCfgStatus(uNow.cfgExportOk || 'OK', 'ok');
           });
 

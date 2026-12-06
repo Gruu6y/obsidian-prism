@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { createSnapshot, diffSnapshot, listSnapshots, restoreSnapshot } from './config-snapshot-service.mjs';
+import { writeConfigExport } from './config-export-service.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -139,8 +140,15 @@ export async function handleSnapshotAndResetAction(action, payload, env, hooks =
       }
       return { ok: true, id: result.id, config: syncedCfg, refreshed: await env.refresh() };
     }
-    case 'config-export':
-      return { ok: true, version: 1, exportedAt: new Date().toISOString(), config: safeConfig(env.readConfig()) };
+    case 'config-export': {
+      const exportPayload = { version: 1, exportedAt: new Date().toISOString(), config: safeConfig(env.readConfig()) };
+      try {
+        const written = writeConfigExport(baseDir, exportPayload);
+        return { ok: true, ...exportPayload, fileWritten: true, exportPath: written.path, exportFileName: written.fileName };
+      } catch (err) {
+        return { ok: true, ...exportPayload, fileWritten: false, exportWriteError: String(err?.message || err || 'export_write_failed') };
+      }
+    }
     case 'config-import':
       return importPreferences(env, input, hooks);
     case 'config-reset':

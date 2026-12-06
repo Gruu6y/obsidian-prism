@@ -173,10 +173,15 @@ function renderGen(ph,d,ctx,st,stale){
 
   const ex=bt(s('exportCfg'),'config-export',()=>void dk('config-export',{}).then((r)=>{
     if(!r?.ok)return shE(r||{code:UE});
+    const wt=(txt)=>{try{navigator?.clipboard?.writeText?.(txt)?.catch?.(()=>{});}catch{}};
+    if(r.fileWritten&&r.exportPath){
+      wt(String(r.exportPath));
+      say(T('sysExportedFileToast',{file:String(r.exportFileName||'obsidian-prism-config.json')}),'ok');
+      return;
+    }
     const body=JS({version:r.version||1,exportedAt:r.exportedAt||new Date().toISOString(),config:r.config||{}},null,2);
-    try{navigator?.clipboard?.writeText?.(body)?.catch?.(()=>{});}catch{}
-    try{const u=URL?.createObjectURL?.(new Blob([body],{type:'application/json'}));if(u){const a=E('a',{href:u,download:'obsidian-prism-config.json'});d.body?.appendChild?.(a);a.click?.();a.remove?.();setTimeout(()=>{try{URL.revokeObjectURL(u);}catch{}},1500);}}catch{}
-    say(s('exportedToast'),'ok');
+    wt(body);
+    say(s('exportedToast'),'warn');
   }));
   const im=bt(s('importCfg'),'config-import',()=>{
     let mh=0,ok0=0;

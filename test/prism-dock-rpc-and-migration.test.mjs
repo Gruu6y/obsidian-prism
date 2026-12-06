@@ -260,6 +260,26 @@ test('Dock RPC snapshots, modules, profiles, DLC, host bridge and configuration'
     assert.equal(Object.prototype.hasOwnProperty.call(expRes.config, 'authToken'), false);
     assert.equal(JSON.stringify(expRes).includes('sk-should-never-export'), false);
     assert.equal(JSON.stringify(expRes).includes('llm-profiles'), false);
+
+    // Regression: Electron blob downloads never fire — daemon must persist the export under backups/exports/ and return the absolute path
+    assert.equal(expRes.fileWritten, true);
+    assert.equal(typeof expRes.exportPath, 'string');
+    assert.match(expRes.exportFileName, /^obsidian-prism-config-[A-Za-z0-9_-]{6,64}\.json$/);
+    const expectedExportsDir = path.join(tmpDir, 'backups', 'exports');
+    assert.equal(path.dirname(expRes.exportPath), expectedExportsDir);
+    assert.equal(fs.existsSync(expRes.exportPath), true);
+    const expOnDisk = JSON.parse(fs.readFileSync(expRes.exportPath, 'utf8'));
+    assert.equal(expOnDisk.version, 1);
+    assert.equal(Object.prototype.hasOwnProperty.call(expOnDisk.config, 'apiKey'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(expOnDisk.config, 'authToken'), false);
+    assert.equal(JSON.stringify(expOnDisk).includes('sk-should-never-export'), false);
+    assert.equal(JSON.stringify(expOnDisk).includes('tok-should-never-export'), false);
+    assert.equal(expOnDisk.config.mascot, 'quad');
+    // A second export in the same second must not overwrite or crash
+    const expRes2 = await call('config-export', {});
+    assert.equal(expRes2.ok, true);
+    assert.equal(expRes2.fileWritten, true);
+    assert.equal(fs.existsSync(expRes2.exportPath), true);
     const impCfg = await call('config-import', {
       config: { palette: 'warm', accentTone: 'iris', apiKey: 'sk-blocked', badKey: 123, themeId: 'INVALID_UPPER' },
     });
